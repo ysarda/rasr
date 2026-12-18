@@ -170,3 +170,5 @@ test/*
 training/*
 checkpoints/
 runs/
+# local run logs (reentry rebuild)
+logs/
