@@ -1,0 +1,62 @@
+# reentry/ (rebuilt 2026-12-18)
+
+Rebuild of the Shenzhou-15 seismic set-membership module. The original lives only on
+Yash's workstation (`C:\Users\ysarda\Projects\rasr`, uncommitted). This copy was put
+together in a cloud session from (a) source code recovered from that session's transcript,
+(b) the project notes, and (c) the record-section figure in `reentry_poc.html`.
+
+## Where each part came from
+
+| File | Status |
+|---|---|
+| `reentry/seismic.py` lines 1-172 (config, `predict`, `_widen`, `max_stab`, `violations`) | **verbatim** from transcript |
+| `reentry/seismic.py` tail (`find_witness`, `solve_projected`, `global_starts`) | **verbatim** |
+| `reentry/seismic.py` `arrival_window`, `prior_box` | **verbatim** |
+| `reentry/seismic.py` `load_evidence` | verbatim for the lines shown, rest obvious |
+| `reentry/seismic.py` `line_lat`, `orbital_prior` | **rebuilt**. `line_lat` reproduces the original's numbers exactly (y0 -23/-10/-2 -> 34.491/34.621/34.701 N at 119 W). `orbital_prior` uses a TLE if `data/sz15/orbit/tle.txt` exists; otherwise an APPROXIMATE corridor (delta=0 line az 64.38, y0 +2.0, recovered from the figure) |
+| `reentry/seismic_refine.py` | **verbatim** (+ argparse entry point) |
+| `reentry/paper_check.py` | **verbatim** |
+| `reentry/seismic_picks.py` | **rebuilt** from the documented rules (slide 3 of reentry_poc.html + notes). Not identical to the original picker |
+| `reentry/orig_picks.py` | **new**: recovers the ORIGINAL 72 picks from the record-section figure (dot -> station by distance from the track, then onset at that time in the waveform; window re-measured with the picker rule) |
+| `reentry/band_scan.py` | **new**: fast witness scan of the band (fine grid of tracks; certain fits only) |
+
+## Data (all public)
+
+Committed despite `data/*` being gitignored (force-added, small): `data/sz15/stations*.json`,
+`data/sz15/meta/{channels.json,orig_dots.json}`, `data/sz15/band_scan.npz`, `data/sz15/seismic_out/`.
+
+
+- Waveforms: SCEDC, CI network, 2024-04-02 08:25-09:40 UTC. 200 stations from the open
+  S3 bucket `scedc-pds` + 130 from the SCEDC FDSN service (332 total; original had 286).
+- Station metadata: SCEDC StationXML. Earthquake catalog for the veto: SCEDC 2024 catalog.
+- `data/sz15/stations.json` = the recovered original 72 picks (`stations_orig.json`);
+  `stations_picker.json` = the rebuilt picker's own output.
+
+## Run
+
+    python -m venv .venv && .venv/bin/pip install obspy pymap3d sgp4 scipy numpy matplotlib
+    # from the repo root (data/ is gitignored; raw waveforms are re-downloaded, ~190 MB)
+    PYTHONPATH=. python reentry/list_s3.py && python reentry/fetch_meta.py && python reentry/fetch_wave.py && python reentry/fetch_fdsn.py
+    PYTHONPATH=. python -m reentry.orig_picks        # recovered original picks
+    PYTHONPATH=. python -m reentry.band_scan         # fast band check
+    PYTHONPATH=. python -m reentry.seismic_refine sz15 --k 8 --workers 4   # full proof (~1 day)
+
+## Results reproduced (no wind, approximate corridor)
+
+| Check | Original | Rebuilt |
+|---|---|---|
+| Best-fit track | az 64.5, y0 -11 km | 64.48, -10.99 |
+| Bad picks | GOU PDE SHU WMF WNM | same + CLO, PASC |
+| Published line min misses (az 63/64/65) | 32/31/31 | 32/31/31 |
+| Certain-fit fine cells k=8/11/15 | 206/383/588 | 218/384/583 |
+| Shuffled control k=8 | empty | empty |
+
+Not yet reproduced: the outer bound (11-27 km at k=8) from the full refine run.
+
+## Still missing
+
+- The real Space-Track TLE/TIP (put the last pre-event TLE for NORAD 56873 in
+  `data/sz15/orbit/tle.txt`; TIP in `tip.json` as {"decay": "...", "window_min": 39}).
+- Wind code (`atmos.py`, `atmos_fetch.py`, `wind_check.py`): partly in the transcript, not rebuilt.
+- Quiet-station list (paper Fig. S2 transcription): not recovered; quiet stations did not
+  change the result in the original.
