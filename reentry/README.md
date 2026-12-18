@@ -13,7 +13,7 @@ together in a cloud session from (a) source code recovered from that session's t
 | `reentry/seismic.py` tail (`find_witness`, `solve_projected`, `global_starts`) | **verbatim** |
 | `reentry/seismic.py` `arrival_window`, `prior_box` | **verbatim** |
 | `reentry/seismic.py` `load_evidence` | verbatim for the lines shown, rest obvious |
-| `reentry/seismic.py` `line_lat`, `orbital_prior` | **rebuilt**. `line_lat` reproduces the original's numbers exactly (y0 -23/-10/-2 -> 34.491/34.621/34.701 N at 119 W). `orbital_prior` uses a TLE if `data/sz15/orbit/tle.txt` exists; otherwise an APPROXIMATE corridor (delta=0 line az 64.38, y0 +2.0, recovered from the figure) |
+| `reentry/seismic.py` `line_lat`, `orbital_prior` | **rebuilt**. `orbital_prior` reads `data/sz15/orbit/prior_frozen.json`: the EXACT corridor the original printed from the real TLE + TIP (az 62.4755-66.3554, y0 -68.58..70.28 km, tau0 -527.7..506.3 s), recovered from the transcript. `line_lat` reproduces the original's numbers exactly (y0 -23/-10/-2 -> 34.491/34.621/34.701 N at 119 W). `orbital_prior` uses a TLE if `data/sz15/orbit/tle.txt` exists; otherwise an APPROXIMATE corridor (delta=0 line az 64.38, y0 +2.0, recovered from the figure) |
 | `reentry/seismic_refine.py` | **verbatim** (+ argparse entry point) |
 | `reentry/paper_check.py` | **verbatim** |
 | `reentry/seismic_picks.py` | **rebuilt** from the documented rules (slide 3 of reentry_poc.html + notes). Not identical to the original picker |
@@ -55,8 +55,8 @@ Not yet reproduced: the outer bound (11-27 km at k=8) from the full refine run.
 
 ## Still missing
 
-- The real Space-Track TLE/TIP (put the last pre-event TLE for NORAD 56873 in
-  `data/sz15/orbit/tle.txt`; TIP in `tip.json` as {"decay": "...", "window_min": 39}).
+- The raw TLE itself (not needed for the search: the frozen prior carries its exact output). Dropping it in
+  `data/sz15/orbit/tle.txt` switches `orbital_prior` to propagate it with sgp4.
 - Wind code (`atmos.py`, `atmos_fetch.py`, `wind_check.py`): partly in the transcript, not rebuilt.
 - Quiet-station list (paper Fig. S2 transcription): not recovered; quiet stations did not
   change the result in the original.

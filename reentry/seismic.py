@@ -231,6 +231,19 @@ def orbital_prior(cfg: SeismicConfig, norad=None, delta_max=360.0, c_max=10.0, t
     odir = DATA / cfg.event / "orbit"
     tle = odir / "tle.txt"; tipf = odir / "tip.json"
     ref = UTCDateTime(cfg.t_ref)
+    frozen = odir / "prior_frozen.json"
+    if frozen.exists() and not tle.exists():
+        # EXACT values printed by the original orbital_prior() (real TLE + TIP), recovered from
+        # the session transcript. The table is a stand-in carrying the same ranges and the
+        # delta = 0 line (only used for reporting: TLE latitude, published line).
+        f = json.loads(frozen.read_text())
+        t0 = (f["tau0"][0] + 20, f["tau0"][1] - 20 - t_lag_max)       # undo the widening
+        L = f["tle_line"]
+        a = np.array([[-delta_max, f["az"][0], f["y0"][0], t0[0]],
+                      [0.0, L["az"], L["y0"], 0.5 * (t0[0] + t0[1])],
+                      [delta_max, f["az"][1], f["y0"][1], t0[1]]])
+        info = dict(source="frozen", table=a.tolist(), az=tuple(f["az"]), y0=tuple(f["y0"]), tau0=t0)
+        return dict(az=tuple(f["az"]), y0=tuple(f["y0"]), tau0=tuple(f["tau0"])), info
     if tle.exists():
         from sgp4.api import Satrec, jday
         from sgp4.propagation import gstime

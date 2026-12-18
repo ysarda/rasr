@@ -1,0 +1,25 @@
+{
+ "source": "Printed by the original orbital_prior() (Space-Track last pre-event TLE + 07:35 TIP), recovered from the session transcript 2026-12-12T01:26Z",
+ "az": [
+  62.4754556116213,
+  66.35537320639519
+ ],
+ "y0": [
+  -68.58303567793484,
+  70.27759739034542
+ ],
+ "tau0": [
+  -527.6698384148222,
+  506.3076110755027
+ ],
+ "paper_y0": {
+  "63.0": -22.521119092966572,
+  "64.0": -23.077788666576613,
+  "65.0": -23.627428522199242
+ },
+ "tle_line": {
+  "az": 64.38,
+  "y0": 1.8753909715718597,
+  "note": "delta=0 line; az fitted from the PoC record-section figure, y0 from paper_y0 + 28 km"
+ }
+}
