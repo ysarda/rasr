@@ -74,6 +74,9 @@ class SeismicConfig:
     res: dict = field(default_factory=lambda: dict(az=0.25, y0=1.0, h0=2.0, gam=0.25, c=5.0, V=0.05))
     tau0: tuple = (-np.inf, np.inf)
     max_boxes: int = 3_000_000
+    # measured atmosphere (reentry.atmos.load); None = the original no-wind model, unchanged
+    atm: object = None
+    w_up: float = 0.0            # m/s, uniform crosswind above the reanalysis top (+ = track's left)
 
 
 # Per-event settings. Everything else (physics bounds, tolerances, picker) is shared.
@@ -102,8 +105,16 @@ def station_xyz(rows, cfg):
     return np.column_stack([e, n, u]) / 1000.0
 
 
-def predict(P, X, need_y=False):
-    """P: dict of [B] arrays. X: [J,3] km. -> T [B,J] seconds after tau0, plus s, y, d."""
+def predict(P, X, need_y=False, atm=None, w_up=0.0, half=False):
+    """P: dict of [B] arrays. X: [J,3] km. -> T [B,J] seconds after tau0, plus s, y, d
+    (and the path height hz above each station's along-track position, if need_y).
+    With atm (pick stations only), T includes the measured-wind delay; half=True also
+    returns the per-station half-width of the wind interval (sources disagreeing)."""
+    if atm is not None:
+        from reentry.atmos import wind_delay
+        T, s, y, d, hz = predict(P, X, need_y=True)
+        dT, hw = wind_delay(P, X, s, y, d, hz, atm, w_up)
+        return (T + dT, s, y, d, hw) if half else (T + dT, s, y, d)
     az = np.radians(P["az"])[:, None]
     ue, un = np.sin(az), np.cos(az)                  # along-track unit
     ne, nn = -un, ue                                 # left normal
@@ -119,24 +130,32 @@ def predict(P, X, need_y=False):
     c = P["c"][:, None] / 1000.0
     V = P["V"][:, None]
     T = s / V + d * np.sqrt(np.clip(1 - (c / V) ** 2, 0, 1)) / c
-    return T, s, y, d
+    return (T, s, y, d, hz) if need_y else (T, s, y, d)
 
 
-def _widen(P, hw, X, cfg):
-    """centre prediction + first-order bound on how far T, s, |y| move inside the box."""
-    T, s, y, d = predict(P, X)
+def _widen(P, hw, X, cfg, atm=None):
+    """centre prediction + first-order bound on how far T, s, |y| move inside the box.
+    With atm, also the wind-interval half-width (largest over the probed corners)."""
+    if atm is None:
+        T, s, y, d = predict(P, X); Hh = np.zeros_like(T)
+    else:
+        T, s, y, d, Hh = predict(P, X, atm=atm, w_up=cfg.w_up, half=True)
     WT, Ws, Wy = np.zeros_like(T), np.zeros_like(T), np.zeros_like(T)
     if all(not np.any(hw[k]) for k in DIMS):          # a single point: nothing to widen
-        return T, s, y, d, WT, Ws, Wy
+        return T, s, y, d, WT, Ws, Wy, Hh
     for k in DIMS:
         for sg in (-1, 1):
             Q = dict(P); Q[k] = P[k] + sg * hw[k]
-            T2, s2, y2, _ = predict(Q, X)
+            if atm is None:
+                T2, s2, y2, _ = predict(Q, X)
+            else:
+                T2, s2, y2, _, H2 = predict(Q, X, atm=atm, w_up=cfg.w_up, half=True)
+                Hh = np.maximum(Hh, H2)
             WT += 0.5 * np.abs(T2 - T)
             Ws += 0.5 * np.abs(s2 - s)
             Wy += 0.5 * np.abs(y2 - y)
     f = cfg.safety
-    return T, s, y, d, f * WT, f * Ws, f * Wy
+    return T, s, y, d, f * WT, f * Ws, f * Wy, Hh
 
 
 def max_stab(L, U):
@@ -155,17 +174,17 @@ def max_stab(L, U):
 
 def violations(P, hw, ev, cfg):
     Xp, Xq = ev["Xp"], ev["Xq"]
-    T, s, y, d, WT, Ws, Wy = _widen(P, hw, Xp, cfg)
+    T, s, y, d, WT, Ws, Wy, Hh = _widen(P, hw, Xp, cfg, atm=cfg.atm)
     V = P["V"][:, None]
     acc = cfg.a_max * (np.abs(s) + Ws) ** 2 / (2 * (V - hw["V"][:, None]) ** 3)
     mt = cfg.kappa * d / cfg.c_ref          # fixed reference speed: tolerance must not reward slow c
-    L = ev["t_lo"][None] - T - WT - mt - acc
-    U = ev["t_hi"][None] - T + WT + mt
+    L = ev["t_lo"][None] - T - WT - mt - acc - Hh     # Hh: wind sources disagreeing (0 with no atm)
+    U = ev["t_hi"][None] - T + WT + mt + Hh
     L = np.maximum(L, cfg.tau0[0]); U = np.minimum(U, cfg.tau0[1])
     v_pick = Xp.shape[0] - max_stab(L, U)
     if not cfg.use_quiet or Xq.shape[0] == 0:
         return v_pick
-    _, sq, yq, _, _, Wsq, Wyq = _widen(P, hw, Xq, cfg)
+    _, sq, yq, _, _, Wsq, Wyq, _ = _widen(P, hw, Xq, cfg)
     s_end = np.sort(s - Ws, axis=1)[:, -3]            # 3rd most downrange pick: certainly booming here
     sure_close = (np.abs(yq) + Wyq < cfg.R_quiet) & (sq + Wsq < s_end[:, None])
     return v_pick + sure_close.sum(axis=1)
@@ -326,7 +345,7 @@ def find_witness(ev, cfg, k, blo, bhi, starts):
         # distance OUTSIDE each station's allowed window (0 inside): finds
         # states that satisfy windows, not ones that best fit mid-points
         P = {d: np.array([p[i]]) for i, d in enumerate(DIMS)}
-        T, _, _, dd = predict(P, ev["Xp"])
+        T, _, _, dd = predict(P, ev["Xp"], atm=cfg.atm, w_up=cfg.w_up)
         tol = 0.9 * (half + cfg.kappa * dd[0] / cfg.c_ref)
         r = T[0] + p[6] - tm
         return np.sign(r) * np.maximum(np.abs(r) - tol, 0) + 1e-3 * r
@@ -469,7 +488,7 @@ def global_starts(ev, cfg):
     tm = 0.5 * (ev["t_lo"] + ev["t_hi"])
     def res(p):
         P = {d: np.array([p[i]]) for i, d in enumerate(DIMS)}
-        T, *_ = predict(P, ev["Xp"]); return T[0] + p[6] - tm
+        T, *_ = predict(P, ev["Xp"], atm=cfg.atm, w_up=cfg.w_up); return T[0] + p[6] - tm
     lo = np.array([cfg.lo[d] for d in DIMS] + [-1e4]); hi = np.array([cfg.hi[d] for d in DIMS] + [1e4])
     out = []
     for h0 in (70, 100, 140):

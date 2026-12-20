@@ -1,0 +1,70 @@
+{
+ "paper_y0": {
+  "63.0": -22.52068362416629,
+  "64.0": -23.077349372777295,
+  "65.0": -23.62698553721404
+ },
+ "rows": [
+  {
+   "picks": "current (72 picks, Space-Track window + quake veto)",
+   "n": 72,
+   "k10": 8,
+   "kappa": 0.01,
+   "a_max": 0.02,
+   "tau0": "Space-Track",
+   "quiet": true,
+   "bounds": "default",
+   "az": 63.0,
+   "y0": -22.52068362416629,
+   "min_misses": 32,
+   "kept": false,
+   "at": {
+    "h0": 110.0,
+    "gam": 0.25,
+    "c": 262.5,
+    "V": 5.500000000000002
+   }
+  },
+  {
+   "picks": "current (72 picks, Space-Track window + quake veto)",
+   "n": 72,
+   "k10": 8,
+   "kappa": 0.01,
+   "a_max": 0.02,
+   "tau0": "Space-Track",
+   "quiet": true,
+   "bounds": "default",
+   "az": 64.0,
+   "y0": -23.077349372777295,
+   "min_misses": 31,
+   "kept": false,
+   "at": {
+    "h0": 105.0,
+    "gam": 1.125,
+    "c": 262.5,
+    "V": 5.750000000000002
+   }
+  },
+  {
+   "picks": "current (72 picks, Space-Track window + quake veto)",
+   "n": 72,
+   "k10": 8,
+   "kappa": 0.01,
+   "a_max": 0.02,
+   "tau0": "Space-Track",
+   "quiet": true,
+   "bounds": "default",
+   "az": 65.0,
+   "y0": -23.62698553721404,
+   "min_misses": 31,
+   "kept": false,
+   "at": {
+    "h0": 110.0,
+    "gam": 1.125,
+    "c": 262.5,
+    "V": 6.3000000000000025
+   }
+  }
+ ],
+ "note": "default-settings rows only (rebuild)"
+}

@@ -18,6 +18,7 @@ together in a cloud session from (a) source code recovered from that session's t
 | `reentry/paper_check.py` | **verbatim** |
 | `reentry/seismic_picks.py` | **rebuilt** from the documented rules (slide 3 of reentry_poc.html + notes). Not identical to the original picker |
 | `reentry/orig_picks.py` | **new**: recovers the ORIGINAL 72 picks from the record-section figure (dot -> station by distance from the track, then onset at that time in the waveform; window re-measured with the picker rule) |
+| `reentry/atmos_fetch.py`, `reentry/atmos.py`, `reentry/wind_check.py` + wind edits to `seismic.py` | **verbatim** from transcript (replayed Write/Edit ops in order); only change: data path `data/reentry/` -> `data/` |
 | `reentry/band_scan.py` | **new**: fast witness scan of the band (fine grid of tracks; certain fits only) |
 
 ## Data (all public)
@@ -53,10 +54,25 @@ Committed despite `data/*` being gitignored (force-added, small): `data/sz15/sta
 
 Not yet reproduced: the outer bound (11-27 km at k=8) from the full refine run.
 
+## Wind rerun (ERA5 + HRRR, 08/09 UTC) vs the original
+
+Rules: `data/sz15/atmos/RULES.md` (verbatim). Fetch: `PYTHONPATH=. python -m reentry.atmos_fetch sz15`
+(needs `zarr<3 numcodecs s3fs xarray h5netcdf h5py pyproj`; HRRR npz files are 65 MB each and not committed).
+
+| Check | Original | Rebuilt |
+|---|---|---|
+| No-atm counts = paper_check | 32/31/31 | 32/31/31 |
+| All-zero atmosphere identical | yes | yes |
+| ERA5-HRRR interval half-width, median / max | 0.4 / 0.8 s | 0.38 / 0.82 s |
+| Planted track (winds) kept / no-wind model shift | 0 misses / ~2.5 km south | 0 misses / -15..-12 vs -11 (~2.5 km south) |
+| Published line min misses over w_up -40..+40 | 29-32 | 28-31 |
+| Space-Track line min misses | 31-39 | 31-38 |
+
+Witness scans (`wind_check sz15 scan` / `scan_nowind`) still to run.
+
 ## Still missing
 
 - The raw TLE itself (not needed for the search: the frozen prior carries its exact output). Dropping it in
   `data/sz15/orbit/tle.txt` switches `orbital_prior` to propagate it with sgp4.
-- Wind code (`atmos.py`, `atmos_fetch.py`, `wind_check.py`): partly in the transcript, not rebuilt.
 - Quiet-station list (paper Fig. S2 transcription): not recovered; quiet stations did not
   change the result in the original.
