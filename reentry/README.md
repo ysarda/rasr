@@ -52,7 +52,14 @@ Committed despite `data/*` being gitignored (force-added, small): `data/sz15/sta
 | Certain-fit fine cells k=8/11/15 | 206/383/588 | 218/384/583 |
 | Shuffled control k=8 | empty | empty |
 
-Not yet reproduced: the outer bound (11-27 km at k=8) from the full refine run.
+Full refine, k=8, exact Space-Track prior (`seismic_out/refined_k8_kappa0.01.*`, 94 min on 4 cores):
+
+| | Original | Rebuilt |
+|---|---|---|
+| Fine cells in / unresolved / out | 206 / 1179 / 2215 | 249 / 1172 / 2179 |
+| Certain band width (km, -120.4..-116.5 W) | 4-11 | 4.3-11.2 |
+| Outer bound (certain + unresolved) | 11-27 km | 11.5-25.5 km |
+| Certain y0 range | about -12..-10 | -12.5..-9.1 |
 
 ## Wind rerun (ERA5 + HRRR, 08/09 UTC) vs the original
 
