@@ -75,7 +75,17 @@ Rules: `data/sz15/atmos/RULES.md` (verbatim). Fetch: `PYTHONPATH=. python -m ree
 | Published line min misses over w_up -40..+40 | 29-32 | 28-31 |
 | Space-Track line min misses | 31-39 | 31-38 |
 
-Witness scans (`wind_check sz15 scan` / `scan_nowind`) still to run.
+Witness scans (1-km x 0.25 deg grid of lines; y0 range of lines kept at k = 8 / 11 / 15):
+
+| Model | Original | Rebuilt |
+|---|---|---|
+| No wind | -12..-10 / -12..-10 / -13..-9 (20/32/52 lines) | -12..-10 / -12..-10 / -13..-8 (24/34/59) |
+| w_up -40 | -7..-2 / -8..-2 / -8..0 | -8..-2 / -8..-2 / -8..0 |
+| w_up -20 | -9..-5 / -9..-5 / -10..-3 | -9..-5 / -9..-4 / -10..-3 |
+| w_up 0 | -10..-8 / -10..-7 / -11..-6 (23/44/63) | -10..-7 / -10..-7 / -11..-6 (28/47/67) |
+| w_up +20 | -13..-9 / -13..-9 / -14..-8 | -13..-9 / -13..-8 / -14..-8 |
+| w_up +40 | -16..-10 (all k) | -16..-10 / -16..-10 / -17..-9 |
+| Fewest misses, any line | 5 | 5 |
 
 ## Still missing
 
